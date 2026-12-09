@@ -15,7 +15,7 @@ pd.set_option("display.width", 200)
 pd.set_option("display.max_columns", 20)
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW_FILE = ROOT / "data" / "machine.csv"
+RAW_FILE = ROOT / "data" / "m_3330.csv"
 CLEAN_FILE = ROOT / "data" / "machine_cleaned.csv"
 FIG = ROOT / "figures"
 FIG.mkdir(exist_ok=True)

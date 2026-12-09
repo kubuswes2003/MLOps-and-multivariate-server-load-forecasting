@@ -4,7 +4,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from server_load.data import RAW_COLUMNS, clean_usage, read_machine_csv, resample_usage
+from server_load.data import (
+    RAW_COLUMNS,
+    add_derived_features,
+    clean_usage,
+    read_machine_csv,
+    resample_usage,
+)
+
+RAW_ROW = "m_1,0,40,60,,,45.2,38.1,3\nm_1,10,45,61,,,45.2,38.1,4\n"
 
 
 @pytest.fixture
@@ -42,3 +50,26 @@ def test_resample_keeps_gaps(raw_df: pd.DataFrame) -> None:
 def test_read_machine_csv_missing_file(tmp_path) -> None:
     with pytest.raises(FileNotFoundError):
         read_machine_csv(tmp_path / "missing.csv")
+
+
+@pytest.mark.parametrize(
+    "header", ["", "machine_id,time_stamp,cpu,mem,mem_gps,mkpi,net_in,net_out,disk_io\n"]
+)
+def test_read_machine_csv_with_or_without_header(tmp_path, header: str) -> None:
+    path = tmp_path / "m.csv"
+    path.write_text(header + RAW_ROW, encoding="utf-8")
+    df = read_machine_csv(path)
+    assert list(df.columns) == RAW_COLUMNS  # disk_io renamed to disk
+    assert len(df) == 2
+    assert df["cpu"].tolist() == [40, 45]
+
+
+def test_add_derived_features() -> None:
+    index = pd.to_timedelta([0, 1, 2], unit="h")
+    df = pd.DataFrame({"net_in": [10.0, 10.0, 12.5], "net_out": [5.0, 6.0, 6.0]}, index=index)
+    out = add_derived_features(df)
+    assert np.isnan(out["net_in_diff"].iloc[0])  # no previous step at the start
+    assert out["net_in_diff"].tolist()[1:] == [0.0, 2.5]
+    assert out["net_out_diff"].tolist()[1:] == [1.0, 0.0]
+    assert out["hour"].tolist() == [0.0, 1.0, 2.0]
+    assert "net_in_diff" not in df.columns  # input left untouched

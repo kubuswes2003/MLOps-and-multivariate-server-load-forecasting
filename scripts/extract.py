@@ -3,7 +3,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "machine_usage" / "machine_usage.csv"
-OUT = ROOT / "data" / "machine.csv"
+OUT_DIR = ROOT / "data"
 COLS = ["machine_id", "time_stamp", "cpu", "mem", "mem_gps",
         "mkpi", "net_in", "net_out", "disk_io"]
 CHUNK = 2_000_000
@@ -31,6 +31,6 @@ for i, chunk in enumerate(pd.read_csv(RAW, header=None, names=COLS,
         print("pass 2, chunk", i, flush=True)
 
 df = pd.concat(parts).sort_values("time_stamp").reset_index(drop=True)
-df.to_csv(OUT, index=False)
+df.to_csv(OUT_DIR / f"{MACHINE}.csv", index=False)
 print(df.shape)
 print(df.head())
