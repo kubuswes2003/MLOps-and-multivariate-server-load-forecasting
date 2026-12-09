@@ -72,4 +72,6 @@ def test_add_derived_features() -> None:
     assert out["net_in_diff"].tolist()[1:] == [0.0, 2.5]
     assert out["net_out_diff"].tolist()[1:] == [1.0, 0.0]
     assert out["hour"].tolist() == [0.0, 1.0, 2.0]
+    assert out["hour_sin"].iloc[0] == pytest.approx(0.0)
+    assert out["hour_cos"].iloc[0] == pytest.approx(1.0)  # midnight = top of the circle
     assert "net_in_diff" not in df.columns  # input left untouched

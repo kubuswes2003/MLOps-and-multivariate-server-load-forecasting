@@ -1,0 +1,4 @@
+,MAE val,RMSE val,R2 val,NRMSE val,MAE test,RMSE test,R2 test,NRMSE test
+Persistence,3.456,4.595,0.853,0.383,3.526,4.798,0.768,0.482
+Ridge (alpha=0.01),3.414,4.375,0.867,0.365,3.473,4.626,0.784,0.464
+HistGB,3.488,4.43,0.863,0.369,3.537,4.655,0.781,0.467

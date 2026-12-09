@@ -21,14 +21,14 @@ class ProjectConfig:
     resample_rule: str = "1min"  # pandas offset alias; raw trace is every 10 s (Q1)
     target: str = "cpu"
     horizon_steps: int = 1  # one-step-ahead forecast (Q1)
-    lags: tuple[int, ...] = (1, 5, 15)  # in resampled steps (Q4)
+    lags: tuple[int, ...] = (1, 5, 15, 30, 60)  # minutes; chosen on validation in q4_lags.py (Q4)
     # Model inputs (Q2). mem_gps / mkpi are excluded: they only exist from day 6 on.
     # net_in / net_out are cumulative counters, so their per-step change is used.
     lag_columns: tuple[str, ...] = ("cpu", "mem", "disk", "net_in_diff", "net_out_diff")
-    calendar_columns: tuple[str, ...] = ("hour",)
+    calendar_columns: tuple[str, ...] = ("hour_sin", "hour_cos")
     # Chronological split boundaries, as offsets from the trace start (Q6).
     train_end: str = "5D"
-    val_end: str = "6D"
+    val_end: str = "6.5D"  # Carolina, Q6: validation days 5.0-6.5, test 6.5-8
     random_seed: int = 42
     data_dir: Path = field(default=DATA_DIR)
 

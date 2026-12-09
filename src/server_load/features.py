@@ -16,11 +16,9 @@ def make_lag_features(df: pd.DataFrame, columns: list[str], lags: tuple[int, ...
     Returns:
         DataFrame with the original columns plus the lagged ones.
     """
-    out = df.copy()
-    for col in columns:
-        for k in lags:
-            out[f"{col}_lag{k}"] = df[col].shift(k)
-    return out
+    # Built in one concat: adding hundreds of columns one by one fragments the DataFrame.
+    lagged = {f"{col}_lag{k}": df[col].shift(k) for col in columns for k in lags}
+    return pd.concat([df, pd.DataFrame(lagged, index=df.index)], axis=1)
 
 
 

@@ -105,7 +105,7 @@ def resample_usage(df: pd.DataFrame, rule: str) -> pd.DataFrame:
 
 
 def add_derived_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Add per-step traffic of the network counters and the hour within the day.
+    """Add per-step traffic of the network counters and the position within the day.
 
     Both use only the current and previous rows, so they introduce no leakage.
 
@@ -113,15 +113,19 @@ def add_derived_features(df: pd.DataFrame) -> pd.DataFrame:
         df: Regularly sampled DataFrame with a TimedeltaIndex.
 
     Returns:
-        Copy of df with ``net_in_diff``, ``net_out_diff`` and ``hour`` added. ``hour`` is
-        counted from the trace start (true clock time is not published), so it captures
-        a 24-hour rhythm, not the wall-clock hour.
+        Copy of df with ``net_in_diff``, ``net_out_diff``, ``hour``, ``hour_sin`` and
+        ``hour_cos`` added. ``hour`` is counted from the trace start (true clock time is not
+        published). The sin/cos pair places hours on a circle, so 23 h and 0 h are neighbours;
+        models use the pair, ``hour`` is kept for plots.
     """
     out = df.copy()
     for col in COUNTER_COLUMNS:
         out[f"{col}_diff"] = out[col].diff()
     elapsed_hours = out.index.total_seconds() / SECONDS_PER_HOUR
     out["hour"] = elapsed_hours % HOURS_PER_DAY
+    angle = 2 * np.pi * out["hour"] / HOURS_PER_DAY
+    out["hour_sin"] = np.sin(angle)
+    out["hour_cos"] = np.cos(angle)
     return out
 
 
@@ -132,8 +136,8 @@ def load_machine(config: ProjectConfig) -> pd.DataFrame:
         config: Project configuration.
 
     Returns:
-        Regularly sampled DataFrame with FEATURE_COLUMNS plus
-        ``net_in_diff``, ``net_out_diff`` and ``hour``.
+        Regularly sampled DataFrame with FEATURE_COLUMNS plus the derived columns of
+        add_derived_features.
     """
     raw = read_machine_csv(config.machine_csv)
     resampled = resample_usage(clean_usage(raw), config.resample_rule)

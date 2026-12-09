@@ -1,7 +1,7 @@
 % =============================================================================
 % TP1 – MLOps and multivariate server-load forecasting
 % Report skeleton. Max 5 pages incl. figures and tables.
-% Red \todo{...} = still to fill in. Grey [Qx] tags map text to the assignment.
+% Red \todo{...} = still to fill in. One section per assignment question (Q1-Q13).
 % Compile: pdflatex report.tex (or upload report.tex + figures/ to Overleaf).
 % =============================================================================
 \documentclass[10pt,a4paper]{article}
@@ -27,6 +27,8 @@
 \newcommand{\todo}[1]{\textcolor{red}{\textbf{TODO:} #1}}
 \newcommand{\q}[1]{\textcolor{gray}{\small[#1]}}
 \newcommand{\code}[1]{\texttt{#1}}
+% \qsec{Q1}{Title}: one unnumbered section per assignment question.
+\newcommand{\qsec}[2]{\section*{#1 \,--\, #2}}
 
 % \fig{file}{caption}{label}: shows the image if it exists, otherwise a placeholder box.
 \newcommand{\fig}[3]{%
@@ -54,43 +56,17 @@ Alibaba Cluster Trace v2018 using its multivariate operational measurements, and
 model behaves when the data distribution changes after deployment. We compare a persistence
 baseline, a Ridge (ARX) model and gradient-boosted trees under a strictly chronological
 validation protocol, and propose a drift indicator with an alert threshold and a deployment policy.
-\todo{one sentence with the main result, e.g.\ best model and test MAE.}
+On the test period the best model, Ridge, reaches RMSE 4.63 (persistence: 4.80) and
+$R^2 = 0.78$; it tracks the level and daily rhythm of the load but misses sudden jumps.
 \end{abstract}
 
 % =============================================================================
-\section{Problem formulation}\label{sec:problem}
-\q{Q1}
-Let $x_t \in \mathbb{R}^p$ collect CPU, memory, memory bandwidth, cache misses, network and disk
-measurements of one machine at time $t$. We learn a one-step-ahead forecaster
-\begin{equation}
-  \hat y_{t+1} = f\!\left(x_t, x_{t-1}, \dots, x_{t-L+1}\right), \qquad y_t = \code{cpu\_util\_percent}_t \in [0,100].
-\end{equation}
-\begin{itemize}
-  \item \textbf{Target:} CPU utilisation of machine \code{m\_3330}.
-  \item \textbf{Horizon:} one step, i.e.\ 1 minute ahead.
-  \item \textbf{Sampling:} raw measurements every 10\,s (99.5\,\% of steps); they are averaged on a
-        regular 1-minute grid (11\,520 steps over 8 days).
-\end{itemize}
-\textbf{Why random shuffling is inappropriate.} Consecutive samples are strongly autocorrelated.
-A shuffled split places observations from the future in the training set, so the model is
-evaluated on points almost identical to ones it has already seen. The error estimate becomes
-optimistically biased (temporal leakage). All splits are therefore chronological.
-
-% =============================================================================
-\section{Data and exploratory analysis}\label{sec:data}
-\textbf{Source.} Alibaba Cluster Trace v2018, file \code{machine\_usage.csv}
-(about 4000 machines over 8 days)~\cite{alibaba}. Memory, bandwidth, network and disk values are
-normalised by Alibaba to $[0,100]$.
-We study a single machine, \code{m\_3330}: the machine with the most recorded rows in the trace
-(65\,044 samples over 8.0 days).
-
-\textbf{Cleaning} (implemented in code, identical for every run): values outside $[0,100]$
-(the documented invalid codes $-1$ and $101$) are set to missing; rows are sorted by time and
-duplicate timestamps removed; samples are averaged per minute. Gaps are \emph{not} filled at this
-stage so that they remain visible in the analysis.
-
-\textbf{Descriptive statistics.} \q{Q1}
-Table~\ref{tab:stats} summarises the variables after cleaning (only 23 values were out of range).
+\qsec{Q1}{Data and prediction task}
+\textbf{Data.} We use the \code{machine\_usage} table of the Alibaba Cluster Trace
+v2018~\cite{alibaba}, restricted to the machine with the most records, \code{m\_3330}
+(65\,044 rows over 8 days). Values are normalised to $[0,100]$. The 23 invalid disk codes
+($-1$, $101$) are set to missing; no row is deleted. \code{mem\_gps} and \code{mkpi} are
+missing in 79.9\,\% of rows (recorded only from day 6) and are not used.
 
 \begin{table}[ht]\centering\small
 \caption{Descriptive statistics of the raw 10-s data after cleaning.}\label{tab:stats}
@@ -103,108 +79,182 @@ Variable & count & mean & std & min & 25\% & 50\% & 75\% & max & miss.\,\% \\
 \code{net\_in}  & 65\,044 & 54.14 &  4.97 & 45.21 & 50.12 & 54.09 & 58.25 & 62.65 & 0.0 \\
 \code{net\_out} & 65\,044 & 46.64 &  4.88 & 38.10 & 42.59 & 46.46 & 50.70 & 55.29 & 0.0 \\
 \code{disk}     & 65\,021 &  7.63 &  4.29 & 3     & 5     & 6     & 9     & 92    & 0.04 \\
-\code{mem\_gps}, \code{mkpi} & \multicolumn{8}{c}{recorded only from day 6 onwards} & 79.9 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\textbf{Temporal behaviour.} \q{Q3}
-Figure~\ref{fig:timeseries} shows CPU and memory over the 8 days. 94.1\,\% of the 10-s steps are
-present; there are 67 gaps longer than one minute, the longest lasting 5.5\,h. CPU never
-saturates (maximum 90\,\%; only 0.47\,\% of samples exceed 80\,\%). \code{net\_in} and
-\code{net\_out} never decrease over the 8 days and stay unchanged in 97\,\% of steps: they behave
-as cumulative counters rather than instantaneous traffic. \code{mem\_gps} and \code{mkpi} are absent
-on days 0--5, i.e.\ the monitoring pipeline itself changed during the trace.
-\todo{daily cycle and abnormal regimes seen in the plots.}
+CPU varies the most (std 12.3). Memory is always high (mean 91.6\,\%). Disk activity is low
+(median 6\,\%) with rare peaks up to 92\,\%.
 
-\fig{1_cpu_mem_over_time.png}{CPU and memory utilisation of machine \code{m\_3330} (smoothed).}{fig:timeseries}
+\textbf{Target, horizon, sampling.} 99.5\,\% of the raw steps are exactly 10\,s. We average them
+on a regular 1-minute grid ($\Delta = 1$\,min, 11\,520 steps), which smooths measurement noise.
+With $x_t$ the input vector at step $t$, we predict
+\begin{equation}
+  \hat y_{t+1} = f\!\left(x_t, x_{t-1}, \dots, x_{t-L+1}\right), \qquad
+  y_t = \code{cpu}_t \in [0,100],
+\end{equation}
+i.e.\ the CPU utilisation one minute ahead.
 
-\subsection*{Explanatory variables}
-\q{Q2}
-We distinguish \emph{causal} drivers (the variable produces CPU work) from \emph{predictive}
-signals (the variable co-moves with CPU without causing it). Both are legitimate inputs, because
-every input is taken at time $t$ or earlier to predict $t+1$.
+\textbf{Gaps.} 94.1\,\% of the expected 10-s rows are present. Most gaps are short, but one
+lasts 5.5\,h (days 1.6--1.85); 5.3\,\% of the minutes contain no measurement. Gaps are never
+interpolated: rows whose current or next CPU value is missing are dropped, and a missing lagged
+input is replaced by the training median inside the model pipeline.
+
+\textbf{Why random shuffling is inappropriate.} Consecutive samples are almost identical. After
+shuffling, every test point has its neighbours in the training set, so the model interpolates
+instead of forecasting and the error is optimistically biased. It would also train on data from
+\emph{after} the test period, which is impossible in operation. All splits keep the time order.
+
+% =============================================================================
+\qsec{Q2}{Explanatory variables}
+We distinguish \emph{causal} drivers (they create CPU work) from \emph{predictive} signals (they
+co-move with CPU without causing it). Both are legitimate inputs, because every input is taken
+at time $t$ or earlier to predict $t+1$.
 
 \begin{table}[ht]\centering\small
-\caption{Explanatory variables, expected relation to CPU load, and correlation $\rho$ of the
+\caption{Explanatory variables, expected relation to CPU, and correlation $\rho$ of the
 variable at $t$ with CPU at $t+1$ (1-min data).}\label{tab:vars}
 \begin{tabularx}{\linewidth}{l c l c X}
 \toprule
 Variable & Sign & Type & $\rho$ & Rationale \\
 \midrule
-$\Delta$\code{net\_in}  & $+$   & causal (leading)  & 0.10 & incoming requests reach the machine before the CPU processes them \\
-$\Delta$\code{net\_out} & $+$   & predictive        & 0.08 & outgoing traffic is a consequence of completed work \\
-\code{mem}              & $+$   & mostly predictive & 0.08 & co-located jobs use memory and CPU; memory stays allocated after compute ends \\
-\code{disk}             & $\pm$ & causal, ambiguous & 0.47 & batch jobs read and compute ($+$), but I/O waits can idle the CPU ($-$) \\
 lagged \code{cpu}       & $+$   & autoregressive    & 0.90 & workloads persist over minutes \\
-hour within day         & cycle & predictive        & $-$0.30 & daily usage rhythm \\
+\code{disk}             & $\pm$ & causal, ambiguous & 0.47 & batch jobs read and compute ($+$), but I/O waits can idle the CPU ($-$) \\
+$\Delta$\code{net\_in}  & $+$   & causal (leading)  & 0.10 & requests arrive before the CPU processes them \\
+$\Delta$\code{net\_out} & $+$   & predictive        & 0.08 & outgoing traffic results from completed work \\
+\code{mem}              & $+$   & mostly predictive & 0.08 & co-located jobs use memory and CPU; memory stays allocated after compute ends \\
+hour ($\sin$, $\cos$)   & cycle & predictive        & 0.43, $-$0.50 & daily usage rhythm \\
 \bottomrule
 \end{tabularx}
 \end{table}
-Because \code{net\_in} and \code{net\_out} are cumulative counters, we use their per-minute
-increments $\Delta$. Memory bandwidth (\code{mem\_gps}, predictive) and cache misses (\code{mkpi},
-causal through CPU stalls) would be relevant but are excluded, since they are missing during the
-whole training period. The data confirm that past CPU dominates and that disk activity is the
-strongest exogenous signal; correlation measures predictive strength, not causation.
+
+\code{net\_in} and \code{net\_out} only increase over the 8 days
+(Figure~\ref{fig:timeseries}): they are cumulative counters, so we use their per-minute
+increments $\Delta$; as levels they would mostly encode elapsed time. The hour $h$ (counted from
+the trace start, as clock time is not published) is encoded as $\sin$ and $\cos$ of
+$2\pi h/24$, so that 23\,h and 0\,h are neighbours. Memory bandwidth (predictive) and cache
+misses (causal through CPU stalls) would be relevant, but they are missing during the whole
+training period. The data confirm the expectations: past CPU dominates, disk is the strongest
+exogenous signal, and memory and network increments are weak. Correlation measures predictive
+strength, not causation.
 
 % =============================================================================
-\section{Features and validation protocol}\label{sec:protocol}
-\textbf{Lagged features.} \q{Q4}
-For each variable we add lags $k \in \{1, 5, 15\}$ minutes ($x_{t-k}$, past values only). The
-target is $y_{t+1}$. Increasing the lag window trades bias for variance: too few lags hide
-longer dynamics (underfitting); many lags add correlated, noisy inputs and parameters and
-remove usable rows (overfitting). \todo{optional: validation MAE vs.\ lag window.}
+\qsec{Q3}{Time-series analysis}
+\fig{q3_all_variables.png}{Selected variables of \code{m\_3330} over 8 days (black: 15-min
+rolling mean; grey: gaps $>$ 10\,min; dotted: day boundaries).}{fig:timeseries}
 
-\textbf{Chronological split.} \q{Q6}
-\begin{center}\small
-\begin{tabular}{lll}
+\textbf{Periodicity.} CPU shows one peak per day (60--80\,\%) and a trough of 20--35\,\% in
+between; averaged by hour it ranges from 64\,\% (hour 6) to 30\,\% (hour 23). Disk follows the
+same daily profile (hourly means 5--12\,\%, correlation 0.89 with the CPU profile), with bursts at
+the CPU peaks (days 4.2, 5.3, 6.3, 7.3). Memory shows no clear daily pattern.
+
+\textbf{Saturation.} CPU never saturates (maximum 90\,\%, only 0.47\,\% of samples above
+80\,\%); memory stays close to its limit (85--97\,\%).
+
+\textbf{Missing intervals.} Shaded in Figure~\ref{fig:timeseries}; the 5.5-h gap is the widest band.
+
+\textbf{Abnormal regimes.} A much noisier CPU period (days 3.3--4), memory drops below 85\,\%
+(days 0.9, 4 and 6.85) and an isolated disk spike to 92\,\% (day 7.7). The monitoring itself
+changes: \code{mem\_gps} and \code{mkpi} only appear on day 6. No lasting change of behaviour is
+visible, so the drift study (Q11) injects a controlled change into the test period.
+
+% =============================================================================
+\qsec{Q4}{Lagged features}
+For each variable we add its values $k$ minutes earlier ($x_{t-k}$, past values only); the
+target is $y_{t+1}$. Table~\ref{tab:lags} compares lag sets on the same rows and split; only the
+lags change.
+
+\begin{table}[ht]\centering\small
+\caption{Effect of the lag window (RMSE, Ridge $\alpha=1$; HistGB as selected in Q7).}\label{tab:lags}
+\begin{tabular}{lrcccc}
 \toprule
-Set & Time range & Use \\
+ & & \multicolumn{2}{c}{Ridge} & \multicolumn{2}{c}{HistGB} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Lags (min) & Features & train & val & train & val \\
 \midrule
-Train      & day 0 -- 5 (6\,555 rows) & fit model parameters \\
-Validation & day 5 -- 6 (1\,440 rows) & choose hyperparameters ($\alpha$, tree settings) \\
-Test       & day 6 -- 8 (2\,849 rows) & evaluated \emph{once}, at the end \\
+none                 &   7 & 5.21 & 4.47 & 4.91 & 4.56 \\
+1                    &  12 & 5.14 & 4.45 & 4.83 & 4.50 \\
+1, 5                 &  17 & 5.09 & 4.40 & 4.78 & 4.45 \\
+1, 5, 15             &  22 & 5.08 & 4.39 & 4.76 & 4.44 \\
+\textbf{1, 5, 15, 30, 60} & \textbf{32} & 5.07 & \textbf{4.38} & 4.74 & 4.43 \\
+every minute, 1--15  &  82 & 5.03 & 4.41 & 4.66 & 4.41 \\
+every minute, 1--60  & 307 & 4.91 & 4.44 & 4.58 & 4.42 \\
 \bottomrule
 \end{tabular}
-\end{center}
-Hyperparameters are selected on the validation set only; the test set is never used for any
-decision. Every learned transformation (median imputation, standardisation) is part of a
-scikit-learn \code{Pipeline}~\cite{sklearn} and is therefore fitted on training data only.
-\todo{number of rows dropped due to undefined lags.}
+\end{table}
+
+The window trades bias for variance. With few lags the model cannot see the recent dynamics and
+both errors are high (bias). Adding lags always lowers the training error (5.21 $\to$ 4.91), but
+for Ridge the validation error falls only up to the sparse set and then rises again
+(4.38 $\to$ 4.44): many correlated lags let the model fit noise (variance), and each long lag adds
+missing values to impute (6\,\% for 60-min lags). We keep $k \in \{1,5,15,30,60\}$, the lowest
+validation error, which covers the last hour with 32 features. Training errors exceed validation
+errors because the training period contains the very noisy CPU regime of days 3.3--4 (Q3).
 
 % =============================================================================
-\section{Models}\label{sec:models}
-\textbf{Persistence baseline.} \q{Q5}
-$\hat y_{t+1} = y_t$. Any useful model must beat it.
+\qsec{Q5}{Baseline and linear model}
+\textbf{Persistence.} $\hat y_{t+1} = y_t$. Any useful model must beat it.
 
-\textbf{Ridge (ARX).} \q{Q5}
-A linear model on standardised lagged inputs $z_t$, minimising squared error with an $L_2$ penalty:
+\textbf{Ridge (ARX).} A linear model on standardised lagged inputs $z_t$, minimising squared
+error with an $L_2$ penalty:
 \begin{equation}
   \min_{\beta_0,\beta}\ \sum_{t}\bigl(y_{t+1} - \beta_0 - z_t^{\top}\beta\bigr)^2 + \alpha\,\lVert\beta\rVert_2^2,
   \qquad
   \hat\beta = \bigl(Z^{\top}Z + \alpha I\bigr)^{-1} Z^{\top} y \;\text{(centred data)}.
 \end{equation}
 The penalty shrinks the weights, reduces variance and stabilises the strongly correlated lag
-features; $\alpha$ is chosen on validation (\todo{selected value}).
+features. On validation, $\alpha \in \{0.01, 0.1, 1\}$ gives the same RMSE (4.375), which only
+degrades from $\alpha = 100$ (4.40) and $\alpha = 1000$ (4.63): with 6\,555 training rows for 32
+features the weights are already stable, so little regularisation is needed. We keep
+$\alpha = 0.01$. The largest standardised weights are current CPU (7.0), CPU 1 and 5 minutes
+earlier (1.5, 1.0) and the daily phase (0.7); memory enters as its one-minute change (weights
+$+1.6$ now, $-1.4$ one minute earlier).
 
-\textbf{Gradient-boosted trees.} \q{Q7}
-\code{HistGradientBoostingRegressor}~\cite{sklearn}: an additive ensemble of shallow trees, each fitted
-to the residuals of the previous ones. Trees split on thresholds and can therefore model
-plateaus, interactions (e.g.\ disk bursts at a given time of day) and regime switches that a single
-linear combination cannot. CPU utilisation is bounded at 100\,\%, where a saturating server responds
-non-linearly; on \code{m\_3330}, however, saturation is not observed (maximum 90\,\%), so any
-advantage must come from thresholds and interactions.
-\todo{tuned hyperparameters.}
+% =============================================================================
+\qsec{Q6}{Chronological split}
+The data are split by time, without shuffling (Table~\ref{tab:split}).
 
-\textbf{Iterative training.} \q{Q8}
+\begin{table}[ht]\centering\small
+\caption{Chronological split. Raw rows: 10-s records; model rows: 1-min steps with a defined
+current and next CPU value.}\label{tab:split}
+\begin{tabular}{llrrl}
+\toprule
+Set & Days & Raw rows & Model rows & Use \\
+\midrule
+Train      & 0 -- 5.0   & 39\,342 & 6\,555 & fit model parameters \\
+Validation & 5.0 -- 6.5 & 12\,924 & 2\,160 & choose lags, $\alpha$, tree settings \\
+Test       & 6.5 -- 8.0 & 12\,778 & 2\,129 & evaluated \emph{once}, with the final model \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The validation period follows the training period, so hyperparameters are chosen on data the
+model has not seen, in the same direction in time as in operation. The test period is not used
+for any choice. Every learned transformation (median imputation, standardisation) is part of a
+scikit-learn \code{Pipeline}~\cite{sklearn} and is therefore fitted on training data only.
+676 of the 11\,520 minutes are dropped because the current or next CPU value falls in a gap.
+
+% =============================================================================
+\qsec{Q7}{Nonlinear model}
+\code{HistGradientBoostingRegressor}~\cite{sklearn}: an additive ensemble of shallow trees, each
+fitted to the residuals of the previous ones. Trees split on thresholds and can therefore model
+plateaus, interactions (e.g.\ disk bursts at a given time of day) and regime switches that a
+single linear combination cannot. CPU utilisation is bounded at 100\,\%, where a saturating
+server responds non-linearly; on \code{m\_3330}, however, saturation is not observed (maximum
+90\,\%), so any advantage must come from thresholds and interactions. With 300 trees we
+compare learning rates $\{0.03, 0.1\}$ and depths $\{3, 6\}$ on validation; the slow, shallow
+setting wins (RMSE 4.43), while depth 6 with rate 0.1 is clearly worse (4.59), a sign of
+overfitting.
+
+% =============================================================================
+\qsec{Q8}{Learning curves}
 \todo{which model (boosting per iteration or small MLP); Figure~\ref{fig:learning}; diagnosis of
 under/overfitting.}
 
 \fig{q8_learning_curves.png}{Training and validation loss during training.}{fig:learning}
 
 % =============================================================================
-\section{Results}\label{sec:results}
-\q{Q9}
+\qsec{Q9}{Model comparison}
 We report MAE, RMSE, $R^2$ and the normalised error
 $\mathrm{NRMSE} = \mathrm{RMSE}/\sigma_y$, where $\sigma_y$ is the standard deviation of the true
 values ($\mathrm{NRMSE} < 1$ means the model beats predicting the mean).
@@ -217,34 +267,52 @@ values ($\mathrm{NRMSE} < 1$ means the model beats predicting the mean).
 \cmidrule(lr){2-5}\cmidrule(lr){6-8}
 Model & MAE & RMSE & $R^2$ & NRMSE & MAE & RMSE & $R^2$ \\
 \midrule
-Persistence            & & & & & & & \\
-Ridge ($\alpha=$ \,)   & & & & & & & \\
-HistGradientBoosting   & & & & & & & \\
+Persistence              & 3.46 & 4.60 & 0.853 & 0.383 & 3.53 & 4.80 & 0.768 \\
+Ridge ($\alpha=0.01$)    & \textbf{3.41} & \textbf{4.38} & \textbf{0.867} & \textbf{0.365} & \textbf{3.47} & \textbf{4.63} & \textbf{0.784} \\
+HistGradientBoosting     & 3.49 & 4.43 & 0.863 & 0.369 & 3.54 & 4.66 & 0.781 \\
 \bottomrule
 \end{tabular}
 \end{table}
-\todo{does the ranking change with the metric? (RMSE penalises large errors more than MAE.)}
-
-\fig{q10_pred_vs_true_time.png}{Predicted and true CPU on the test period.}{fig:predtime}
-
-\textbf{Predicted vs.\ true.} \q{Q10}
-\todo{Figure~\ref{fig:scatter}: calibration around the identity line, dispersion, outliers,
-behaviour near 100\,\%.}
-
-\fig{q10_scatter.png}{Predicted versus true CPU on the test set (identity line dashed).}{fig:scatter}
+Ridge is best on every metric, on validation and on test, and its advantage holds on the
+untouched test period. One-step persistence is a strong baseline: the gain is about 4\,\% in
+RMSE but only 1--2\,\% in MAE, so the models mainly reduce the \emph{large} errors. The ranking
+does depend on the metric: on test, boosting is worse than persistence in MAE (3.54 vs.\ 3.53)
+but better in RMSE (4.66 vs.\ 4.80), because RMSE weights large errors more. All errors are
+slightly higher on test, a different period with a different load.
 
 % =============================================================================
-\section{Error analysis}\label{sec:errors}
-\todo{residual distribution or residuals vs.\ time / vs.\ true value; where large errors occur
-(spikes, saturation, missing inputs); link to the observations of Section~\ref{sec:data}.}
+\qsec{Q10}{Predicted versus true values and error analysis}
+\begin{figure}[ht]\centering
+  \begin{minipage}[b]{0.34\linewidth}\centering
+    \includegraphics[width=\linewidth]{q10_scatter.png}
+  \end{minipage}\hfill
+  \begin{minipage}[b]{0.64\linewidth}\centering
+    \includegraphics[width=\linewidth]{q10_pred_vs_true_time.png}
+  \end{minipage}
+  \caption{Ridge on the test period. Left: predicted vs.\ true CPU (dashed: identity line).
+  Right: true and predicted CPU over time.}\label{fig:scatter}
+\end{figure}
+
+\textbf{Predicted vs.\ true.} The points follow the identity line and the mean error is small
+(0.4 points), so the model is well calibrated on average. The cloud is flatter than the
+identity line (slope 0.79): the model pulls extreme values towards the mean. When the true CPU is
+above 65\,\% it underestimates by 7.7 points on average; below 35\,\% it overestimates by 2.1.
+
+\textbf{Error analysis.} Half of the absolute errors are below 2.7 points and 90\,\% below 7.6;
+only 90 of 2\,129 minutes (4\,\%) miss by more than 10 points. The size of the error is almost
+fully explained by the size of the one-minute jump of the CPU (correlation 0.82): the five
+largest errors (18--23 points) are all sudden rises, e.g.\ from 57\,\% to 79\,\% at day 7.24,
+mostly during the daily peaks seen in Q3. Errors are also larger in the first quarter of the day,
+when the load ramps up towards its peak (MAE 3.9 vs.\ 3.3 in the last quarter). Such jumps cannot be anticipated from the past of
+these signals; a leading indicator, such as the queue of incoming jobs, would be needed.
 
 % =============================================================================
-\section{Drift and monitoring}\label{sec:drift}
-\textbf{Regime change.} \q{Q11}
-\todo{real change found, or synthetic change injected (e.g.\ workload surge on \code{net\_in}
-from day 6). Pre-change MAE: \_\_\,; post-change MAE: \_\_.}
+\qsec{Q11}{Regime change}
+\todo{synthetic change injected into the test period (e.g.\ workload surge from day 6).
+Pre-change MAE: \_\_\,; post-change MAE: \_\_.}
 
-\textbf{Drift indicator.} \q{Q12}
+% =============================================================================
+\qsec{Q12}{Drift indicator}
 We monitor the rolling MAE over a window of \todo{e.g.\ 1\,h}. The alert threshold is
 $\tau = \mu + 3\sigma$ of the rolling error measured on the \emph{validation} period
 (\todo{value}). \todo{optional: input-distribution distance, e.g.\ Kolmogorov--Smirnov per feature.}
@@ -252,10 +320,9 @@ $\tau = \mu + 3\sigma$ of the rolling error measured on the \emph{validation} pe
 \fig{q12_drift_monitoring.png}{Rolling error with alert threshold; the vertical line marks the regime change.}{fig:drift}
 
 % =============================================================================
-\section{Deployment policy}\label{sec:policy}
-\q{Q13}
+\qsec{Q13}{Deployment policy}
 \textbf{Monitored quantities:} (1) rolling MAE versus threshold $\tau$; (2) input drift score per
-feature; (3) share of saturated CPU samples and of missing inputs.
+feature; (3) share of missing inputs.
 \begin{itemize}
   \item \textbf{Recalibrate} (refit on a recent window, same model and hyperparameters) when the
         error alert fires but input distributions are stable.
@@ -266,13 +333,12 @@ feature; (3) share of saturated CPU samples and of missing inputs.
 \todo{concrete numbers: window lengths, how long an alert must last before acting.}
 
 % =============================================================================
-\section{Reproducibility}\label{sec:repro}
+\section*{Reproducibility}
 Code, configuration and instructions are in the project repository
 (\url{https://github.com/kubuswes2003/MLOps-and-multivariate-server-load-forecasting}).
 Python 3.10 with pinned requirements. All settings (machine id, resampling, lags, split, random
-seed $=42$) are in a single configuration file. The data are recreated from the official source
-with one script, and the README gives the archive checksum. \todo{confirm: fresh clone $\rightarrow$
-same figures.}
+seed $=42$) are in a single configuration file, and the extracted machine data are versioned in
+the repository. \todo{confirm: fresh clone $\rightarrow$ same figures.}
 
 % =============================================================================
 \begin{thebibliography}{9}\small
