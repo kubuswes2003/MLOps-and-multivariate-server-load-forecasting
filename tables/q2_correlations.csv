@@ -1,0 +1,8 @@
+variable,corr_with_cpu_next,corr_with_cpu_change
+cpu,0.907,-0.216
+mem,0.117,-0.016
+net_in,0.058,-0.0
+net_out,0.051,-0.0
+disk_io,0.452,-0.008
+hour_sin,0.404,0.001
+hour_cos,-0.475,0.001
