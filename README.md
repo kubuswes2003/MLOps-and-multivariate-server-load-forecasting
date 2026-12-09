@@ -10,18 +10,38 @@
 | **E** Robustness | Q11 regime change · Q12 drift indicator + alert (`drift.py`) | Q10 predicted-vs-true scatter · error analysis |
 | **F** Report | **Together:** Q13 deployment policy, final report (≤ 5 pages), fresh-clone reproducibility check | |
 
-**Who owns what**
+## 🗂️ Which file answers which question
 
-| | Person A – Carolina | Person B – Jakub    |
-|---|---|---|
-| Notebook | `notebooks/01_eda.ipynb` | `notebooks/02_models.ipynb` |
-| Code in `src/server_load/` | `data.py`, `split.py`, `drift.py` | `features.py`, `models.py`, `metrics.py` |
-| Report sections | data, split, drift/monitoring | models, comparison, error analysis |
+Scripts are named after the question they answer (`qN_...py`) and write
+`tables/qN_*.csv` / `figures/qN_*.png`. Run them from the project root:
+`python scripts/<name>.py`.
+
+| Q | Script (`scripts/`) | Library code used (`src/server_load/`) | Output | Owner |
+|---|---|---|---|---|
+| data | `q1_extract.py` (picks the machine with most rows), `q1_extract_streaming.py` (same, without unpacking) | – | `data/m_3330.csv` | C |
+| Q1 | `q1_audit.py`, `q1_stats.py` | `data.py` | `tables/q1_descriptive_stats.csv`, `figures/q1_*.png` | C |
+| Q2 | `q3_timeseries.py` (correlations) | `config.py` (input list) | `tables/q2_*.csv`, `figures/q2_relationships.png` | J + C |
+| Q3 | `q3_timeseries.py` | – | `figures/q3_all_variables.png` | C |
+| Q4 | `q4_lags.py` | `features.py`, `dataset.py` | `tables/q4_lags.csv` | J |
+| Q5 | `q5_q7_q9_q10_models.py` | `models.py` (`persistence_forecast`, `build_ridge`) | – | J |
+| Q6 | `q6_split.py` | `split.py`, `dataset.py` | split table (printed) | C |
+| Q7 | `q5_q7_q9_q10_models.py` | `models.py` (`build_gradient_boosting`) | – | J |
+| Q8 | *to do* | `models.py`, `dataset.py` | `figures/q8_learning_curves.png` | C |
+| Q9 | `q5_q7_q9_q10_models.py` | `metrics.py` | `tables/q9_results.csv` | J |
+| Q10 | `q5_q7_q9_q10_models.py` | – | `figures/q10_scatter.png`, `figures/q10_pred_vs_true_time.png` | J |
+| Q11–Q12 | *to do* | `drift.py`, `dataset.py` | `figures/q12_drift_monitoring.png` | C |
+| Q13 | – (report text) | – | – | both |
+
+Files in `src/server_load/` are named by **role**, not by question, because several questions
+share them (e.g. `models.py` serves Q5, Q7, Q8 and Q11). Each file's first line says which
+questions it belongs to.
 
 **Shared contract:** `load_machine(CONFIG)` returns a DataFrame indexed by time
 (1-min steps) with columns `cpu, mem, mem_gps, mkpi, net_in, net_out, disk` plus derived
-`net_in_diff, net_out_diff, hour`. Model inputs are listed in `CONFIG.lag_columns` and
-`CONFIG.calendar_columns`. Both of us build on this; don't change it without telling the other.
+`net_in_diff, net_out_diff, hour, hour_sin, hour_cos`. `build_dataset(CONFIG)` and
+`split_dataset(...)` in `dataset.py` turn it into model inputs (32 features) and the
+train / val / test split. Every new script starts from these; don't change them without
+telling the other.
 
 **Data facts (machine `m_3330`)** – sampled every 10 s, 8 days, 94 % of steps present.
 `mem_gps` / `mkpi` only exist from day 6 → not used as inputs. `net_in` / `net_out` only
@@ -31,22 +51,22 @@ ever increase (cumulative counters) → use `net_in_diff` / `net_out_diff`.
 
 1. Do the [Setup](#setup-once-per-teammate) (Windows commands).
 2. The data is already in the repo (`data\m_3330.csv`) — just `git pull`.
-3. Open your notebook (Spyder can't run `.ipynb`, use Jupyter):
-   ```bat
-   jupyter notebook notebooks\01_eda.ipynb
-   ```
-4. Run cell 1 — it loads the already-cleaned data. Then:
-   - **Q1** – `df.describe().T`; define target = `cpu`, horizon = 1 step (1 min),
-     raw sampling ≈ 10 s → resampled to 1 min; explain why random shuffling leaks the future.
-   - **Q3** – plot every variable over time; look for daily cycles, CPU saturation near 100 %,
-     gaps (NaN), abnormal periods. Save figures to `figures\`.
-5. **Q6 – `split.py` is urgent:** Jakub needs the chronological split to train models.
+3. Q1, Q3 and Q6 are done. Next:
+   - **Q6 in the library:** fill in `chronological_split` in `src/server_load/split.py`
+     (boundaries come from `CONFIG.train_end` / `CONFIG.val_end`); `pytest` checks it.
+   - **Q8, Q11–Q12:** new scripts `scripts/q8_learning_curves.py` and
+     `scripts/q11_q12_drift.py`, starting from
+     ```python
+     from server_load.config import CONFIG
+     from server_load.dataset import build_dataset, split_dataset
+     X, y = build_dataset(CONFIG)
+     split = split_dataset(X, y, CONFIG)   # {"train": (X, y), "val": (X, y), "test": (X, y)}
+     ```
 
 ### ▶️ Start here – Jakub (Person B, macOS)
 
 1. Do the [Setup](#setup-once-per-teammate). The data is already in the repo (`data/m_3330.csv`).
-2. Train on real data in `02_models.ipynb`: choose Ridge α and boosting settings on
-   validation, then **Q9** results table, **Q10** scatter, error analysis.
+2. Q2, Q4, Q5, Q7, Q9, Q10 are done (`q4_lags.py`, `q5_q7_q9_q10_models.py`).
 
 ### 📦 Data – what is on GitHub and what isn't
 
@@ -71,22 +91,20 @@ file `machine_usage.csv` (~4000 machines, 8 days).
 ## Project structure
 
 ```
-├── data/                  # NOT in git — downloaded locally (see below)
-├── src/server_load/
+├── data/m_3330.csv        # the one machine we study (only data file in git)
+├── src/server_load/       # shared library, imported by every script
 │   ├── config.py          # every experiment setting (machine, lags, split, seed)
-│   ├── data.py            # read + clean + resample one machine
+│   ├── data.py            # read + clean + resample + derived columns (Q1–Q3)
 │   ├── features.py        # lag features, target            (Q4)
+│   ├── dataset.py         # model inputs + train/val/test   (Q4–Q12)
 │   ├── split.py           # chronological split             (Q6)
 │   ├── models.py          # persistence, Ridge, boosting    (Q5, Q7, Q8)
 │   ├── metrics.py         # MAE, RMSE, R², normalised error (Q9)
 │   └── drift.py           # regime change, drift alert      (Q11–Q12)
-├── scripts/extract_machine.py
-├── notebooks/
-│   ├── 01_eda.ipynb       # Q1–Q3
-│   └── 02_models.ipynb    # Q4–Q13
-├── tests/
-├── figures/               # plots saved for the report
-└── report/                # final report (max 5 pages)
+├── scripts/qN_*.py        # one script per question (table above)
+├── tests/                 # pytest
+├── tables/, figures/      # outputs used in the report (qN_ prefix)
+└── report/report.tex      # final report, one section per question (max 5 pages)
 ```
 
 ## Setup (once per teammate)
@@ -137,18 +155,23 @@ First time only, set your git identity:
 2. Extract one machine (streams the archive, nothing big is unpacked):
 
    ```bash
-   python scripts/extract_machine.py --machine-id m_3330
+   python scripts/q1_extract_streaming.py --machine-id m_3330
    ```
 
    This writes `data/m_3330.csv`. The machine id must match `machine_id` in
    `src/server_load/config.py`. (`m_3330` is the machine with the most recorded rows;
-   `scripts/extract.py` finds it from the unpacked `machine_usage.csv`.)
+   `scripts/q1_extract.py` finds it from the unpacked `machine_usage.csv`.)
 
 ## Reproduce
 
 ```bash
 pytest
-jupyter notebook notebooks/
+python scripts/q1_audit.py               # also writes data/machine_cleaned.csv for q1/q3/q6
+python scripts/q1_stats.py
+python scripts/q3_timeseries.py
+python scripts/q4_lags.py
+python scripts/q6_split.py
+python scripts/q5_q7_q9_q10_models.py
 ```
 
 All settings live in `src/server_load/config.py`; random seed = 42.
@@ -156,7 +179,7 @@ All settings live in `src/server_load/config.py`; random seed = 42.
 ## Teamwork rules
 
 - `git pull` before working, small commits, `git push` when you stop.
-- Each person owns their notebook; shared logic goes in `src/` — tell the other
+- One script per question in `scripts/`; shared logic goes in `src/` — tell the other
   before changing a shared function's signature.
 - Fit scalers/imputers/models on **training data only**; never select a model on the test set.
 

@@ -8,7 +8,7 @@ Created on Thu Nov 19 16:50:54 2026
 # -*- coding: utf-8 -*-
 """
 TP1 - Q1: descriptive statistics + target / horizon / sampling interval
-Reads data/machine_cleaned.csv (produced by audit.py).
+Reads data/machine_cleaned.csv (produced by q1_audit.py).
 """
 
 from pathlib import Path

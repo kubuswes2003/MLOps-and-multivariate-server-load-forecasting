@@ -78,7 +78,7 @@ plt.ylim(0, 100)
 plt.legend()
 plt.grid(alpha=0.3)
 plt.tight_layout()
-plt.savefig(FIG / "1_cpu_mem_over_time.png", dpi=120)
+plt.savefig(FIG / "q1_cpu_mem_over_time.png", dpi=120)
 
 # Plot 2: typical values and spread of each percentage metric
 plt.figure(figsize=(8, 5))
@@ -88,7 +88,7 @@ plt.title("Typical values of each metric (box = middle 50% of the data)")
 plt.ylabel("Usage (%)")
 plt.grid(axis="y", alpha=0.3)
 plt.tight_layout()
-plt.savefig(FIG / "2_metric_ranges.png", dpi=120)
+plt.savefig(FIG / "q1_metric_ranges.png", dpi=120)
 
 # Plot 3: % of missing data per column
 plt.figure(figsize=(8, 5))
@@ -99,7 +99,7 @@ plt.ylabel("% missing")
 plt.xticks(rotation=0)
 plt.grid(axis="y", alpha=0.3)
 plt.tight_layout()
-plt.savefig(FIG / "3_missing_data.png", dpi=120)
+plt.savefig(FIG / "q1_missing_data.png", dpi=120)
 
 print("\nFigures saved in:", FIG)
 plt.show()

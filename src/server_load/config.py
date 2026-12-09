@@ -1,4 +1,4 @@
-"""Single source of truth for every experiment setting (reproducibility, Phase F)."""
+"""Single source of truth for every experiment setting (all questions; reproducibility)."""
 
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -16,7 +16,7 @@ class ProjectConfig:
     report can be regenerated from one place.
     """
 
-    # Machine with the most recorded rows in the trace (chosen in scripts/extract.py).
+    # Machine with the most recorded rows in the trace (chosen in scripts/q1_extract.py).
     machine_id: str = "m_3330"
     resample_rule: str = "1min"  # pandas offset alias; raw trace is every 10 s (Q1)
     target: str = "cpu"

@@ -5,7 +5,7 @@ Hyperparameters are chosen on the validation period only; the test period is use
 end. Every setting comes from ``server_load.config.CONFIG``.
 
 Example:
-    python scripts/models.py
+    python scripts/q5_q7_q9_q10_models.py
 """
 
 import logging

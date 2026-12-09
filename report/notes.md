@@ -40,7 +40,7 @@ Fill in as we go; `TODO` = still open. Owner in brackets: **[C]** Carolina, **[J
 - **Source:** Alibaba Cluster Trace v2018, `machine_usage.csv` (~4000 machines, 8 days).
   https://github.com/alibaba/clusterdata/tree/master/cluster-trace-v2018
 - **Subset:** single machine `m_3330` = the machine with the **most recorded rows** in the trace
-  (chosen by `scripts/extract.py`), stored as `data/m_3330.csv` (65,044 raw rows, 8.0 days).
+  (chosen by `scripts/q1_extract.py`), stored as `data/m_3330.csv` (65,044 raw rows, 8.0 days).
 - **Columns:** `cpu, mem, mem_gps, mkpi, net_in, net_out, disk` (memory, bandwidth, network and disk
   are normalised to [0, 100] by Alibaba for confidentiality).
 - **Cleaning (in code, `data.py`):** values outside [0, 100] (documented invalid codes −1 / 101) → NaN;

@@ -35,3 +35,7 @@ report/*.toc
 report/*.synctex.gz
 report/*.fls
 report/*.fdb_latexmk
+
+# Personal study notes – kept locally, not part of the project
+report/jakub_study_guide.md
+report/models_explained.md

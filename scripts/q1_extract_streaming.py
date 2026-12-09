@@ -4,7 +4,7 @@
 Works on macOS, Linux and Windows without unpacking the full archive to disk.
 
 Example:
-    python scripts/extract_machine.py --machine-id m_3330
+    python scripts/q1_extract_streaming.py --machine-id m_3330
 """
 
 import argparse

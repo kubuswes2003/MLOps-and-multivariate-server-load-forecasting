@@ -1,4 +1,4 @@
-"""Load, clean and resample one machine from machine_usage.csv (Alibaba v2018)."""
+"""Load, clean and resample one machine; derived columns (Q1-Q3, used by all questions)."""
 
 import logging
 from pathlib import Path
@@ -54,12 +54,12 @@ def read_machine_csv(path: Path) -> pd.DataFrame:
         Raw DataFrame with named columns.
 
     Raises:
-        FileNotFoundError: If the file is missing (run scripts/extract_machine.py first).
+        FileNotFoundError: If the file is missing (run scripts/q1_extract_streaming.py first).
         ValueError: If the file is empty.
     """
     if not path.exists():
         raise FileNotFoundError(
-            f"{path} not found. Run scripts/extract_machine.py first (see README)."
+            f"{path} not found. Run scripts/q1_extract_streaming.py first (see README)."
         )
     df = pd.read_csv(path, header=0 if _has_header(path) else None, names=RAW_COLUMNS)
     if df.empty:

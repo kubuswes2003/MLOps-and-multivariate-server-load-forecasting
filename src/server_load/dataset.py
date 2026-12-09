@@ -1,4 +1,4 @@
-"""Model-ready dataset: features, target and chronological split, shared by every experiment."""
+"""Model inputs, target and train/val/test split shared by every experiment (Q4-Q12)."""
 
 import logging
 
