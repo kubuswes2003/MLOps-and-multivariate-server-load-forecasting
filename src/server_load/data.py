@@ -10,7 +10,9 @@ from server_load.config import ProjectConfig
 
 logger = logging.getLogger(__name__)
 
-# machine_usage.csv has no header row; order follows cluster-trace-v2018/schema.txt.
+# Column order follows cluster-trace-v2018/schema.txt. The original trace has no header
+# row; extracts saved with pandas do (first field "machine_id", last "disk_io").
+HEADER_MARKER = "machine_id"
 RAW_COLUMNS = [
     "machine_id",
     "time_stamp",
@@ -28,12 +30,25 @@ FEATURE_COLUMNS = RAW_COLUMNS[2:]
 BOUNDED_COLUMNS = ["cpu", "mem", "mem_gps", "net_in", "net_out", "disk"]
 VALID_MIN, VALID_MAX = 0.0, 100.0
 
+# net_in / net_out never decrease over the 8 days: they behave like cumulative counters,
+# so the traffic during a step is their difference (Q2).
+COUNTER_COLUMNS = ["net_in", "net_out"]
+SECONDS_PER_HOUR = 3600
+HOURS_PER_DAY = 24
+
+
+def _has_header(path: Path) -> bool:
+    """Return True if the CSV starts with a header row instead of data."""
+    with path.open(encoding="utf-8") as f:
+        return f.readline().startswith(HEADER_MARKER)
+
 
 def read_machine_csv(path: Path) -> pd.DataFrame:
     """Read the raw per-machine CSV extracted from machine_usage.tar.gz.
 
     Args:
-        path: CSV with the 9 raw columns and no header.
+        path: CSV with the 9 raw columns, with or without a header row
+            (header names are replaced by RAW_COLUMNS, e.g. disk_io -> disk).
 
     Returns:
         Raw DataFrame with named columns.
@@ -46,7 +61,7 @@ def read_machine_csv(path: Path) -> pd.DataFrame:
         raise FileNotFoundError(
             f"{path} not found. Run scripts/extract_machine.py first (see README)."
         )
-    df = pd.read_csv(path, header=None, names=RAW_COLUMNS)
+    df = pd.read_csv(path, header=0 if _has_header(path) else None, names=RAW_COLUMNS)
     if df.empty:
         raise ValueError(f"{path} is empty — wrong machine id or failed extraction?")
     logger.info("Read %d raw rows from %s", len(df), path)
@@ -89,14 +104,37 @@ def resample_usage(df: pd.DataFrame, rule: str) -> pd.DataFrame:
     return df.resample(rule).mean()
 
 
+def add_derived_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Add per-step traffic of the network counters and the hour within the day.
+
+    Both use only the current and previous rows, so they introduce no leakage.
+
+    Args:
+        df: Regularly sampled DataFrame with a TimedeltaIndex.
+
+    Returns:
+        Copy of df with ``net_in_diff``, ``net_out_diff`` and ``hour`` added. ``hour`` is
+        counted from the trace start (true clock time is not published), so it captures
+        a 24-hour rhythm, not the wall-clock hour.
+    """
+    out = df.copy()
+    for col in COUNTER_COLUMNS:
+        out[f"{col}_diff"] = out[col].diff()
+    elapsed_hours = out.index.total_seconds() / SECONDS_PER_HOUR
+    out["hour"] = elapsed_hours % HOURS_PER_DAY
+    return out
+
+
 def load_machine(config: ProjectConfig) -> pd.DataFrame:
-    """Full pipeline: read, clean and resample the configured machine.
+    """Full pipeline: read, clean, resample and add derived features.
 
     Args:
         config: Project configuration.
 
     Returns:
-        Regularly sampled, cleaned DataFrame with FEATURE_COLUMNS.
+        Regularly sampled DataFrame with FEATURE_COLUMNS plus
+        ``net_in_diff``, ``net_out_diff`` and ``hour``.
     """
     raw = read_machine_csv(config.machine_csv)
-    return resample_usage(clean_usage(raw), config.resample_rule)
+    resampled = resample_usage(clean_usage(raw), config.resample_rule)
+    return add_derived_features(resampled)

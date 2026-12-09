@@ -16,11 +16,16 @@ class ProjectConfig:
     report can be regenerated from one place.
     """
 
-    machine_id: str = "m_1932"
-    resample_rule: str = "1min"  # pandas offset alias; raw trace is ~10 s, irregular
+    # Machine with the most recorded rows in the trace (chosen in scripts/extract.py).
+    machine_id: str = "m_3330"
+    resample_rule: str = "1min"  # pandas offset alias; raw trace is every 10 s (Q1)
     target: str = "cpu"
     horizon_steps: int = 1  # one-step-ahead forecast (Q1)
     lags: tuple[int, ...] = (1, 5, 15)  # in resampled steps (Q4)
+    # Model inputs (Q2). mem_gps / mkpi are excluded: they only exist from day 6 on.
+    # net_in / net_out are cumulative counters, so their per-step change is used.
+    lag_columns: tuple[str, ...] = ("cpu", "mem", "disk", "net_in_diff", "net_out_diff")
+    calendar_columns: tuple[str, ...] = ("hour",)
     # Chronological split boundaries, as offsets from the trace start (Q6).
     train_end: str = "5D"
     val_end: str = "6D"
@@ -29,7 +34,7 @@ class ProjectConfig:
 
     @property
     def machine_csv(self) -> Path:
-        """Path of the per-machine CSV produced by scripts/extract_machine.py."""
+        """Path of the per-machine CSV (committed in data/, rebuildable from the archive)."""
         return self.data_dir / f"{self.machine_id}.csv"
 
 

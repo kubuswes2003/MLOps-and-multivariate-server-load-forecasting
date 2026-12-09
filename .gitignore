@@ -1,6 +1,8 @@
-# Data — each teammate downloads it locally (see README)
+# Data — the 1.7 GB archive stays local (see README); only the small
+# single-machine extract (~2.5 MB) is shared so both teammates use identical data.
 data/*
 !data/.gitkeep
+!data/m_3330.csv
 
 # Python
 __pycache__/

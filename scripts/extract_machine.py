@@ -4,7 +4,7 @@
 Works on macOS, Linux and Windows without unpacking the full archive to disk.
 
 Example:
-    python scripts/extract_machine.py --machine-id m_1932
+    python scripts/extract_machine.py --machine-id m_3330
 """
 
 import argparse
@@ -25,7 +25,7 @@ def extract_machine(archive: Path, machine_id: str, output: Path) -> int:
 
     Args:
         archive: Path to machine_usage.tar.gz.
-        machine_id: Machine to keep, e.g. "m_1932".
+        machine_id: Machine to keep, e.g. "m_3330".
         output: Destination CSV.
 
     Returns:
@@ -51,7 +51,7 @@ def extract_machine(archive: Path, machine_id: str, output: Path) -> int:
 def parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--machine-id", default="m_1932")
+    parser.add_argument("--machine-id", default="m_3330")
     parser.add_argument("--archive", type=Path, default=DEFAULT_ARCHIVE)
     parser.add_argument(
         "--output", type=Path, default=None, help="default: data/<machine-id>.csv"

@@ -12,24 +12,25 @@
 
 **Who owns what**
 
-| | Person A – Carolina | Person B – Jakub |
+| | Person A – Carolina | Person B – Jakub    |
 |---|---|---|
 | Notebook | `notebooks/01_eda.ipynb` | `notebooks/02_models.ipynb` |
 | Code in `src/server_load/` | `data.py`, `split.py`, `drift.py` | `features.py`, `models.py`, `metrics.py` |
 | Report sections | data, split, drift/monitoring | models, comparison, error analysis |
 
 **Shared contract:** `load_machine(CONFIG)` returns a DataFrame indexed by time
-(1-min steps) with columns `cpu, mem, mem_gps, mkpi, net_in, net_out, disk`.
-Both of us build on this; don't change it without telling the other.
+(1-min steps) with columns `cpu, mem, mem_gps, mkpi, net_in, net_out, disk` plus derived
+`net_in_diff, net_out_diff, hour`. Model inputs are listed in `CONFIG.lag_columns` and
+`CONFIG.calendar_columns`. Both of us build on this; don't change it without telling the other.
+
+**Data facts (machine `m_3330`)** – sampled every 10 s, 8 days, 94 % of steps present.
+`mem_gps` / `mkpi` only exist from day 6 → not used as inputs. `net_in` / `net_out` only
+ever increase (cumulative counters) → use `net_in_diff` / `net_out_diff`.
 
 ### ▶️ Start here – Carolina (Person A, Windows)
 
 1. Do the [Setup](#setup-once-per-teammate) (Windows commands).
-2. Move the downloaded archive to `data\machine_usage.tar.gz`, then create the machine file:
-   ```bat
-   python scripts\extract_machine.py --machine-id m_1932
-   ```
-   → creates `data\m_1932.csv` (a few MB). **Send this file to Jakub** (WhatsApp / Drive).
+2. The data is already in the repo (`data\m_3330.csv`) — just `git pull`.
 3. Open your notebook (Spyder can't run `.ipynb`, use Jupyter):
    ```bat
    jupyter notebook notebooks\01_eda.ipynb
@@ -43,19 +44,20 @@ Both of us build on this; don't change it without telling the other.
 
 ### ▶️ Start here – Jakub (Person B, macOS)
 
-1. Do the [Setup](#setup-once-per-teammate). Put Carolina's file at `data/m_1932.csv`.
-2. Write code that doesn't need data yet: **Q4** `features.py` → **Q5** `models.py` →
-   **Q9** `metrics.py` (test on a small fake DataFrame). **Q2** text in `02_models.ipynb`.
+1. Do the [Setup](#setup-once-per-teammate). The data is already in the repo (`data/m_3330.csv`).
+2. Train on real data in `02_models.ipynb`: choose Ridge α and boosting settings on
+   validation, then **Q9** results table, **Q10** scatter, error analysis.
 
-### 📦 Data – why it's not on GitHub
+### 📦 Data – what is on GitHub and what isn't
 
-`data/` is git-ignored: GitHub rejects files > 100 MB (the archive is 1.7 GB) and git keeps
-every committed file forever. The repo stores the *recipe* (download link + extraction
-script); each of us has the data locally. Cleaning is done in code by `load_machine()`,
-so nobody edits data files by hand.
+- **Not on GitHub:** the 1.7 GB archive `machine_usage.tar.gz` (GitHub rejects files > 100 MB,
+  and git keeps every committed file forever).
+- **On GitHub:** only `data/m_3330.csv` (2.5 MB, the raw rows of our one machine), so we both
+  use identical data. It can be rebuilt from the archive with the scripts below.
+- Cleaning is done in code by `load_machine()`, so nobody edits data files by hand.
 
 **Git routine:** `git pull` → work → `git add .` → `git commit -m "..."` → `git push`.
-Never commit anything from `data/` (it's ignored automatically).
+Nothing else from `data/` is committed (it's ignored automatically).
 
 ---
 
@@ -120,7 +122,9 @@ Check it works: `python -c "from server_load.config import CONFIG; print(CONFIG.
 First time only, set your git identity:
 `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"`.
 
-## Get the data (once per teammate)
+## Rebuild the data from the official source (optional)
+
+`data/m_3330.csv` is already in the repo; these steps only show how it was produced.
 
 1. Download `machine_usage.tar.gz` (1.7 GB) into `data/`:
 
@@ -133,11 +137,12 @@ First time only, set your git identity:
 2. Extract one machine (streams the archive, nothing big is unpacked):
 
    ```bash
-   python scripts/extract_machine.py --machine-id m_1932
+   python scripts/extract_machine.py --machine-id m_3330
    ```
 
-   This writes `data/m_1932.csv`. The machine id must match `machine_id` in
-   `src/server_load/config.py`.
+   This writes `data/m_3330.csv`. The machine id must match `machine_id` in
+   `src/server_load/config.py`. (`m_3330` is the machine with the most recorded rows;
+   `scripts/extract.py` finds it from the unpacked `machine_usage.csv`.)
 
 ## Reproduce
 

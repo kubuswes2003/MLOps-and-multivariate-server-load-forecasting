@@ -66,10 +66,10 @@ measurements of one machine at time $t$. We learn a one-step-ahead forecaster
   \hat y_{t+1} = f\!\left(x_t, x_{t-1}, \dots, x_{t-L+1}\right), \qquad y_t = \code{cpu\_util\_percent}_t \in [0,100].
 \end{equation}
 \begin{itemize}
-  \item \textbf{Target:} CPU utilisation of machine \code{m\_1932}.
+  \item \textbf{Target:} CPU utilisation of machine \code{m\_3330}.
   \item \textbf{Horizon:} one step, i.e.\ 1 minute ahead.
-  \item \textbf{Sampling:} raw measurements arrive irregularly, approximately every
-        \todo{verify: $\approx$10\,s}; they are averaged on a regular 1-minute grid.
+  \item \textbf{Sampling:} raw measurements every 10\,s (99.5\,\% of steps); they are averaged on a
+        regular 1-minute grid (11\,520 steps over 8 days).
 \end{itemize}
 \textbf{Why random shuffling is inappropriate.} Consecutive samples are strongly autocorrelated.
 A shuffled split places observations from the future in the training set, so the model is
@@ -81,8 +81,8 @@ optimistically biased (temporal leakage). All splits are therefore chronological
 \textbf{Source.} Alibaba Cluster Trace v2018, file \code{machine\_usage.csv}
 (about 4000 machines over 8 days)~\cite{alibaba}. Memory, bandwidth, network and disk values are
 normalised by Alibaba to $[0,100]$.
-We extract a single machine (\code{m\_1932}) with a streaming script, so the 1.7\,GB archive never
-has to be unpacked.
+We study a single machine, \code{m\_3330}: the machine with the most recorded rows in the trace
+(65\,044 samples over 8.0 days).
 
 \textbf{Cleaning} (implemented in code, identical for every run): values outside $[0,100]$
 (the documented invalid codes $-1$ and $101$) are set to missing; rows are sorted by time and
@@ -90,32 +90,34 @@ duplicate timestamps removed; samples are averaged per minute. Gaps are \emph{no
 stage so that they remain visible in the analysis.
 
 \textbf{Descriptive statistics.} \q{Q1}
-Table~\ref{tab:stats} summarises the variables after cleaning and resampling.
+Table~\ref{tab:stats} summarises the variables after cleaning (only 23 values were out of range).
 
 \begin{table}[ht]\centering\small
-\caption{Descriptive statistics after cleaning (1-min resolution).}\label{tab:stats}
-\begin{tabular}{lrrrrrrrr}
+\caption{Descriptive statistics of the raw 10-s data after cleaning.}\label{tab:stats}
+\begin{tabular}{lrrrrrrrrr}
 \toprule
-Variable & count & mean & std & min & 25\% & 50\% & 75\% & max \\
+Variable & count & mean & std & min & 25\% & 50\% & 75\% & max & miss.\,\% \\
 \midrule
-\code{cpu}     & & & & & & & & \\
-\code{mem}     & & & & & & & & \\
-\code{mem\_gps}& & & & & & & & \\
-\code{mkpi}    & & & & & & & & \\
-\code{net\_in} & & & & & & & & \\
-\code{net\_out}& & & & & & & & \\
-\code{disk}    & & & & & & & & \\
+\code{cpu}      & 65\,044 & 43.09 & 12.26 & 15    & 34    & 42    & 51    & 90    & 0.0 \\
+\code{mem}      & 65\,044 & 91.60 &  3.44 & 76    & 89    & 92    & 94    & 98    & 0.0 \\
+\code{net\_in}  & 65\,044 & 54.14 &  4.97 & 45.21 & 50.12 & 54.09 & 58.25 & 62.65 & 0.0 \\
+\code{net\_out} & 65\,044 & 46.64 &  4.88 & 38.10 & 42.59 & 46.46 & 50.70 & 55.29 & 0.0 \\
+\code{disk}     & 65\,021 &  7.63 &  4.29 & 3     & 5     & 6     & 9     & 92    & 0.04 \\
+\code{mem\_gps}, \code{mkpi} & \multicolumn{8}{c}{recorded only from day 6 onwards} & 79.9 \\
 \bottomrule
 \end{tabular}
 \end{table}
-\todo{fill Table~\ref{tab:stats} from \code{df.describe().T}; report \% missing per variable.}
 
 \textbf{Temporal behaviour.} \q{Q3}
-Figure~\ref{fig:timeseries} shows all variables over the 8 days.
-\todo{periodicity (daily cycle?), saturation (CPU near 100\,\%?), missing intervals,
-abnormal regimes.}
+Figure~\ref{fig:timeseries} shows CPU and memory over the 8 days. 94.1\,\% of the 10-s steps are
+present; there are 67 gaps longer than one minute, the longest lasting 5.5\,h. CPU never
+saturates (maximum 90\,\%; only 0.47\,\% of samples exceed 80\,\%). \code{net\_in} and
+\code{net\_out} never decrease over the 8 days and stay unchanged in 97\,\% of steps: they behave
+as cumulative counters rather than instantaneous traffic. \code{mem\_gps} and \code{mkpi} are absent
+on days 0--5, i.e.\ the monitoring pipeline itself changed during the trace.
+\todo{daily cycle and abnormal regimes seen in the plots.}
 
-\fig{q3_timeseries.png}{Multivariate operational time series of machine \code{m\_1932}.}{fig:timeseries}
+\fig{1_cpu_mem_over_time.png}{CPU and memory utilisation of machine \code{m\_3330} (smoothed).}{fig:timeseries}
 
 \subsection*{Explanatory variables}
 \q{Q2}
@@ -124,23 +126,26 @@ signals (the variable co-moves with CPU without causing it). Both are legitimate
 every input is taken at time $t$ or earlier to predict $t+1$.
 
 \begin{table}[ht]\centering\small
-\caption{Explanatory variables and their expected relation to CPU load.}\label{tab:vars}
-\begin{tabularx}{\linewidth}{l c l X}
+\caption{Explanatory variables, expected relation to CPU load, and correlation $\rho$ of the
+variable at $t$ with CPU at $t+1$ (1-min data).}\label{tab:vars}
+\begin{tabularx}{\linewidth}{l c l c X}
 \toprule
-Variable & Sign & Type & Rationale \\
+Variable & Sign & Type & $\rho$ & Rationale \\
 \midrule
-\code{net\_in}   & $+$   & causal (leading)    & incoming requests reach the machine before the CPU processes them \\
-\code{net\_out}  & $+$   & predictive          & outgoing traffic is a consequence of completed work \\
-\code{mem}       & $+$   & mostly predictive   & co-located jobs use memory and CPU; memory stays allocated after compute ends (weak, slow) \\
-\code{mem\_gps}  & $+$   & predictive          & memory bandwidth rises because the CPU is actively streaming data \\
-\code{mkpi}      & $+$   & causal (efficiency) & cache misses stall the processor; stalled cycles still count as utilisation \\
-\code{disk}      & $\pm$ & causal, ambiguous   & I/O-heavy batch jobs also compute ($+$), but I/O waits can leave the CPU idle ($-$) \\
-lagged \code{cpu}& $+$   & autoregressive      & workloads persist over minutes; expected strongest predictor \\
+$\Delta$\code{net\_in}  & $+$   & causal (leading)  & 0.10 & incoming requests reach the machine before the CPU processes them \\
+$\Delta$\code{net\_out} & $+$   & predictive        & 0.08 & outgoing traffic is a consequence of completed work \\
+\code{mem}              & $+$   & mostly predictive & 0.08 & co-located jobs use memory and CPU; memory stays allocated after compute ends \\
+\code{disk}             & $\pm$ & causal, ambiguous & 0.47 & batch jobs read and compute ($+$), but I/O waits can idle the CPU ($-$) \\
+lagged \code{cpu}       & $+$   & autoregressive    & 0.90 & workloads persist over minutes \\
+hour within day         & cycle & predictive        & $-$0.30 & daily usage rhythm \\
 \bottomrule
 \end{tabularx}
 \end{table}
-\todo{correlation of each variable at $t$ with \code{cpu} at $t+1$; one sentence confirming or
-contradicting Table~\ref{tab:vars}. Correlation $\neq$ causation.}
+Because \code{net\_in} and \code{net\_out} are cumulative counters, we use their per-minute
+increments $\Delta$. Memory bandwidth (\code{mem\_gps}, predictive) and cache misses (\code{mkpi},
+causal through CPU stalls) would be relevant but are excluded, since they are missing during the
+whole training period. The data confirm that past CPU dominates and that disk activity is the
+strongest exogenous signal; correlation measures predictive strength, not causation.
 
 % =============================================================================
 \section{Features and validation protocol}\label{sec:protocol}
@@ -156,9 +161,9 @@ remove usable rows (overfitting). \todo{optional: validation MAE vs.\ lag window
 \toprule
 Set & Time range & Use \\
 \midrule
-Train      & \todo{e.g.\ day 0 -- day 5} & fit model parameters \\
-Validation & \todo{day 5 -- day 6}      & choose hyperparameters ($\alpha$, tree settings) \\
-Test       & \todo{day 6 -- day 8}      & evaluated \emph{once}, at the end \\
+Train      & day 0 -- 5 (6\,555 rows) & fit model parameters \\
+Validation & day 5 -- 6 (1\,440 rows) & choose hyperparameters ($\alpha$, tree settings) \\
+Test       & day 6 -- 8 (2\,849 rows) & evaluated \emph{once}, at the end \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -184,9 +189,11 @@ features; $\alpha$ is chosen on validation (\todo{selected value}).
 
 \textbf{Gradient-boosted trees.} \q{Q7}
 \code{HistGradientBoostingRegressor}~\cite{sklearn}: an additive ensemble of shallow trees, each fitted
-to the residuals of the previous ones. CPU utilisation is bounded at 100\,\%; near saturation its
-response to more load is flat rather than linear. Trees split on thresholds and can therefore model
-plateaus, interactions and regime switches that a single linear combination cannot.
+to the residuals of the previous ones. Trees split on thresholds and can therefore model
+plateaus, interactions (e.g.\ disk bursts at a given time of day) and regime switches that a single
+linear combination cannot. CPU utilisation is bounded at 100\,\%, where a saturating server responds
+non-linearly; on \code{m\_3330}, however, saturation is not observed (maximum 90\,\%), so any
+advantage must come from thresholds and interactions.
 \todo{tuned hyperparameters.}
 
 \textbf{Iterative training.} \q{Q8}
