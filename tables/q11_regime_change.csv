@@ -1,0 +1,5 @@
+data,model,MAE pre,RMSE pre,MAE post,RMSE post
+no change,Ridge,3.464,4.527,3.517,4.668
+no change,Persistence,3.622,4.81,3.513,4.771
+surge,Ridge,3.473,4.541,5.553,7.463
+surge,Persistence,3.631,4.825,5.1,6.883

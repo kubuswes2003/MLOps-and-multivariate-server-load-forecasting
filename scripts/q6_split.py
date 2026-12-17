@@ -9,8 +9,8 @@ Created on Wed Dec  9 10:07:59 2026
 """
 TP1 - Q6: chronological train / validation / test split.
     train      : day 0   -> 5.0
-    validation : day 5.0 -> 6.5
-    test       : day 6.5 -> end of data
+    validation : day 5.0 -> 6.0
+    test       : day 6.0 -> end of data (whole days: each set holds complete daily cycles)
 No shuffling: the three periods follow each other in time.
 """
 
@@ -27,7 +27,7 @@ DAY = 86400 #seconds in a day
 t0 = df["time_stamp"].min()
 t_end = df["time_stamp"].max()
 TRAIN_END = t0 + 5.0 * DAY
-VAL_END = t0 + 6.5 * DAY
+VAL_END = t0 + 6.0 * DAY
 
 ts = df["time_stamp"]
 df["split"] = np.where(ts < TRAIN_END, "train",

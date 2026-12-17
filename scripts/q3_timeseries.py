@@ -27,7 +27,7 @@ print("mem min rows", d.nsmallest(3,'mem')[['days','mem']])
 c=d.set_index(pd.to_timedelta(d.time_stamp,unit='s'))['cpu'].resample('10s').mean().interpolate()
 for name,l in [('10s',1),('1h',360),('12h',4320),('24h',8640),('48h',17280)]:
     print(name, round(c.autocorr(l),2))
-fig,ax=plt.subplots(5,1,figsize=(13,12),sharex=True)
+fig,ax=plt.subplots(5,1,figsize=(13,8),sharex=True)
 cols=['tab:blue','tab:orange','tab:green','tab:red','tab:purple']
 units=['CPU (%)','Memory (%)','Net in (%)','Net out (%)','Disk I/O (%)']
 for a,c_,col,u in zip(ax,sel,cols,units):

@@ -19,6 +19,12 @@ def chronological_split(
     Raises:
         ValueError: If train_end >= val_end.
     """
-    # TODO(Q6): convert boundaries with pd.Timedelta, validate, slice df.
-    # Report the exact time ranges of each part in the report.
-    raise NotImplementedError("Q6: implement chronological split")
+    t_train, t_val = pd.Timedelta(train_end), pd.Timedelta(val_end)
+    if t_train >= t_val:
+        raise ValueError(f"train_end ({train_end}) must be before val_end ({val_end})")
+    index = df.index
+    return (
+        df[index < t_train],
+        df[(index >= t_train) & (index < t_val)],
+        df[index >= t_val],
+    )

@@ -10,7 +10,7 @@ from server_load.features import make_lag_features, make_target
 from server_load.metrics import regression_report
 from server_load.models import build_gradient_boosting, build_ridge, persistence_forecast
 
-N_MINUTES = 12 * 24 * 60  # 12 days, enough for the 5 / 6.5-day split
+N_MINUTES = 12 * 24 * 60  # 12 days, enough for the 5 / 6-day split
 
 
 @pytest.fixture

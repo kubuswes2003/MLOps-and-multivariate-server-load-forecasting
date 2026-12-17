@@ -1,0 +1,9 @@
+setting,iteration,train,val
+"selected (lr 0.03, depth 3)",10,9.445,9.236
+"selected (lr 0.03, depth 3)",276,4.756,4.348
+"selected (lr 0.03, depth 3)",300,4.742,4.349
+"selected (lr 0.03, depth 3)",1000,4.35,4.399
+"deep (lr 0.1, depth 6)",10,6.159,5.976
+"deep (lr 0.1, depth 6)",52,4.265,4.379
+"deep (lr 0.1, depth 6)",300,2.868,4.533
+"deep (lr 0.1, depth 6)",1000,1.018,4.764

@@ -28,7 +28,16 @@ class ProjectConfig:
     calendar_columns: tuple[str, ...] = ("hour_sin", "hour_cos")
     # Chronological split boundaries, as offsets from the trace start (Q6).
     train_end: str = "5D"
-    val_end: str = "6.5D"  # Carolina, Q6: validation days 5.0-6.5, test 6.5-8
+    # Whole days, so every set holds complete daily cycles (Q6): train 0-5, val 5-6, test 6-8.
+    val_end: str = "6D"
+    # Final model: Ridge with the alpha selected on validation in q5_q7_q9_q10_models.py (Q5),
+    # monitored after a synthetic workload surge (Q11-Q12).
+    ridge_alpha: float = 0.01
+    regime_change_start: str = "7D"  # middle of the test period
+    regime_change_factor: float = 1.5  # CPU load x1.5, clipped at 100 %
+    monitor_window: str = "1h"  # rolling-error window (Q12)
+    alert_n_sigma: float = 3.0  # threshold = mean + 3 std of the validation rolling error
+    alert_min_duration: str = "30min"  # an alert must last this long before acting (Q13)
     random_seed: int = 42
     data_dir: Path = field(default=DATA_DIR)
 

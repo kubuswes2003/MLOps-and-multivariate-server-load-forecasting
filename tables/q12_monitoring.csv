@@ -1,0 +1,10 @@
+,no change,surge
+alert episodes before change,0.0,0.0
+alert episodes after change,0.0,7.0
+first alert after change (min),,141.0
+share of time in alert after change,0.0,0.449
+Ridge/persistence MAE ratio (6h) pre,0.961,0.961
+Ridge/persistence MAE ratio (6h) post,0.993,1.076
+KS CPU day 5-6,0.118,0.118
+KS CPU day 6-7,0.161,0.161
+KS CPU day 7-8,0.134,0.61

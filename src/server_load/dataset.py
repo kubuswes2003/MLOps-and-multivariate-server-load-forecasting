@@ -1,15 +1,11 @@
 """Model inputs, target and train/val/test split shared by every experiment (Q4-Q12)."""
 
-import logging
-
 import pandas as pd
 
 from server_load.config import ProjectConfig
 from server_load.data import load_machine
 from server_load.features import make_lag_features, make_target
 from server_load.split import chronological_split
-
-logger = logging.getLogger(__name__)
 
 PART_NAMES = ("train", "val", "test")
 _TARGET_COLUMN = "_target"
@@ -48,17 +44,6 @@ def build_dataset(
     return features[usable], target[usable]
 
 
-def _temporary_split(frame: pd.DataFrame, train_end: str, val_end: str) -> tuple[pd.DataFrame, ...]:
-    """Same boundaries as ``chronological_split``; used until split.py is implemented (Q6)."""
-    t_train, t_val = pd.Timedelta(train_end), pd.Timedelta(val_end)
-    index = frame.index
-    return (
-        frame[index < t_train],
-        frame[(index >= t_train) & (index < t_val)],
-        frame[index >= t_val],
-    )
-
-
 def split_dataset(X: pd.DataFrame, y: pd.Series, config: ProjectConfig) -> dict[str, Part]:
     """Split features and target chronologically into train / val / test (Q6).
 
@@ -71,11 +56,7 @@ def split_dataset(X: pd.DataFrame, y: pd.Series, config: ProjectConfig) -> dict[
         Mapping "train" / "val" / "test" to (X, y) pairs.
     """
     frame = X.assign(**{_TARGET_COLUMN: y})
-    try:
-        parts = chronological_split(frame, config.train_end, config.val_end)
-    except NotImplementedError:
-        logger.warning("split.py not implemented yet (Q6) - using the temporary split")
-        parts = _temporary_split(frame, config.train_end, config.val_end)
+    parts = chronological_split(frame, config.train_end, config.val_end)
     return {
         name: (part.drop(columns=_TARGET_COLUMN), part[_TARGET_COLUMN])
         for name, part in zip(PART_NAMES, parts)

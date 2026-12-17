@@ -1,8 +1,8 @@
-variable,corr_with_cpu_next,corr_with_cpu_change
-cpu,0.907,-0.216
-mem,0.117,-0.016
-net_in,0.058,-0.0
-net_out,0.051,-0.0
-disk_io,0.452,-0.008
-hour_sin,0.404,0.001
-hour_cos,-0.475,0.001
+variable,corr_with_cpu_next
+cpu,0.897
+mem,0.084
+disk,0.468
+net_in_diff,0.096
+net_out_diff,0.079
+hour_sin,0.433
+hour_cos,-0.504

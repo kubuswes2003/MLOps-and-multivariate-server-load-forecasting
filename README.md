@@ -20,17 +20,17 @@ Scripts are named after the question they answer (`qN_...py`) and write
 |---|---|---|---|---|
 | data | `q1_extract.py` (picks the machine with most rows), `q1_extract_streaming.py` (same, without unpacking) | – | `data/m_3330.csv` | C |
 | Q1 | `q1_audit.py`, `q1_stats.py` | `data.py` | `tables/q1_descriptive_stats.csv`, `figures/q1_*.png` | C |
-| Q2 | `q3_timeseries.py` (correlations) | `config.py` (input list) | `tables/q2_*.csv`, `figures/q2_relationships.png` | J + C |
+| Q2 | `q2_correlations.py` | `config.py` (input list) | `tables/q2_correlations.csv` | J + C |
 | Q3 | `q3_timeseries.py` | – | `figures/q3_all_variables.png` | C |
 | Q4 | `q4_lags.py` | `features.py`, `dataset.py` | `tables/q4_lags.csv` | J |
 | Q5 | `q5_q7_q9_q10_models.py` | `models.py` (`persistence_forecast`, `build_ridge`) | – | J |
 | Q6 | `q6_split.py` | `split.py`, `dataset.py` | split table (printed) | C |
 | Q7 | `q5_q7_q9_q10_models.py` | `models.py` (`build_gradient_boosting`) | – | J |
-| Q8 | *to do* | `models.py`, `dataset.py` | `figures/q8_learning_curves.png` | C |
+| Q8 | `q8_learning_curves.py` | `models.py`, `dataset.py` | `tables/q8_learning_curves.csv`, `figures/q8_learning_curves.png` | C |
 | Q9 | `q5_q7_q9_q10_models.py` | `metrics.py` | `tables/q9_results.csv` | J |
 | Q10 | `q5_q7_q9_q10_models.py` | – | `figures/q10_scatter.png`, `figures/q10_pred_vs_true_time.png` | J |
-| Q11–Q12 | *to do* | `drift.py`, `dataset.py` | `figures/q12_drift_monitoring.png` | C |
-| Q13 | – (report text) | – | – | both |
+| Q11–Q12 | `q11_q12_drift.py` | `drift.py`, `dataset.py` | `tables/q11_regime_change.csv`, `tables/q12_monitoring.csv`, `figures/q12_drift_monitoring.png` | C |
+| Q13 | – (report text, numbers from `q11_q12_drift.py`) | `config.py` (alert rule) | – | both |
 
 Files in `src/server_load/` are named by **role**, not by question, because several questions
 share them (e.g. `models.py` serves Q5, Q7, Q8 and Q11). Each file's first line says which
@@ -51,17 +51,14 @@ ever increase (cumulative counters) → use `net_in_diff` / `net_out_diff`.
 
 1. Do the [Setup](#setup-once-per-teammate) (Windows commands).
 2. The data is already in the repo (`data\m_3330.csv`) — just `git pull`.
-3. Q1, Q3 and Q6 are done. Next:
-   - **Q6 in the library:** fill in `chronological_split` in `src/server_load/split.py`
-     (boundaries come from `CONFIG.train_end` / `CONFIG.val_end`); `pytest` checks it.
-   - **Q8, Q11–Q12:** new scripts `scripts/q8_learning_curves.py` and
-     `scripts/q11_q12_drift.py`, starting from
-     ```python
-     from server_load.config import CONFIG
-     from server_load.dataset import build_dataset, split_dataset
-     X, y = build_dataset(CONFIG)
-     split = split_dataset(X, y, CONFIG)   # {"train": (X, y), "val": (X, y), "test": (X, y)}
-     ```
+3. Q1, Q3, Q6 (`split.py`), Q8 and Q11–Q12 are done (`q6_split.py`, `q8_learning_curves.py`,
+   `q11_q12_drift.py`). Every script starts from
+   ```python
+   from server_load.config import CONFIG
+   from server_load.dataset import build_dataset, split_dataset
+   X, y = build_dataset(CONFIG)
+   split = split_dataset(X, y, CONFIG)   # {"train": (X, y), "val": (X, y), "test": (X, y)}
+   ```
 
 ### ▶️ Start here – Jakub (Person B, macOS)
 
@@ -93,7 +90,7 @@ file `machine_usage.csv` (~4000 machines, 8 days).
 ```
 ├── data/m_3330.csv        # the one machine we study (only data file in git)
 ├── src/server_load/       # shared library, imported by every script
-│   ├── config.py          # every experiment setting (machine, lags, split, seed)
+│   ├── config.py          # every experiment setting (machine, lags, split, model, alert rule, seed)
 │   ├── data.py            # read + clean + resample + derived columns (Q1–Q3)
 │   ├── features.py        # lag features, target            (Q4)
 │   ├── dataset.py         # model inputs + train/val/test   (Q4–Q12)
@@ -168,10 +165,13 @@ First time only, set your git identity:
 pytest
 python scripts/q1_audit.py               # also writes data/machine_cleaned.csv for q1/q3/q6
 python scripts/q1_stats.py
+python scripts/q2_correlations.py
 python scripts/q3_timeseries.py
 python scripts/q4_lags.py
 python scripts/q6_split.py
 python scripts/q5_q7_q9_q10_models.py
+python scripts/q8_learning_curves.py
+python scripts/q11_q12_drift.py
 ```
 
 All settings live in `src/server_load/config.py`; random seed = 42.
